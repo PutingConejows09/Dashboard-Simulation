@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse — Jira × Power BI Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13151c;
+    --bg3: #1a1d27;
+    --bg4: #21263a;
+    --card: #181b26;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f2f8;
+    --text2: #8b90a8;
+    --text3: #555a72;
+    --green: #00e5a0;
+    --green-dim: rgba(0,229,160,0.12);
+    --amber: #ffb547;
+    --amber-dim: rgba(255,181,71,0.12);
+    --red: #ff5c6a;
+    --red-dim: rgba(255,92,106,0.12);
+    --blue: #4d9fff;
+    --blue-dim: rgba(77,159,255,0.12);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.12);
+    --teal: #22d3ee;
+    --teal-dim: rgba(34,211,238,0.1);
+    --accent: #5b6af0;
+    --accent2: #7c8cf8;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; font-size:14px; min-height:100vh; overflow-x:hidden; }
+
+  /* Subtle background grid */
+  body::before {
+    content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(91,106,240,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(91,106,240,0.03) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;z-index:0;
+  }
+
+  /* ── TOP NAV ── */
+  nav {
+    position:sticky;top:0;z-index:100;
+    background:rgba(13,15,20,0.85);backdrop-filter:blur(20px);
+    border-bottom:1px solid var(--border);
+    padding:0 28px;height:56px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .nav-logo { font-family:'DM Serif Display',serif;font-size:22px;letter-spacing:-0.5px;color:var(--text); }
+  .nav-logo span { color:var(--accent2); }
+  .nav-pills { display:flex;gap:4px; }
+  .nav-pill {
+    padding:6px 16px;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;
+    border:1px solid transparent;transition:all .2s;color:var(--text2);
+  }
+  .nav-pill:hover { color:var(--text);background:var(--bg3); }
+  .nav-pill.active { background:var(--accent);color:#fff;border-color:var(--accent); }
+  .nav-right { display:flex;align-items:center;gap:12px; }
+  .nav-badge {
+    background:var(--red-dim);color:var(--red);border:1px solid rgba(255,92,106,0.25);
+    font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px;
+  }
+  .sync-dot {
+    width:8px;height:8px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 8px var(--green);animation:pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(0.85)} }
+  .sync-label { font-size:12px;color:var(--text3); }
+
+  /* ── LAYOUT ── */
+  .container { max-width:1400px;margin:0 auto;padding:28px 28px 60px;position:relative;z-index:1; }
+
+  /* ── VIEW PANELS ── */
+  .view-panel { display:none; animation:fadeIn .35s ease; }
+  .view-panel.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ── SECTION HEADER ── */
+  .section-header { display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px; }
+  .section-title { font-family:'DM Serif Display',serif;font-size:28px;letter-spacing:-0.5px; }
+  .section-sub { font-size:13px;color:var(--text3);margin-top:4px; }
+  .section-date { font-size:12px;color:var(--text3); }
+
+  /* ── KPI ROW ── */
+  .kpi-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px; }
+  .kpi-card {
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    padding:20px 22px;position:relative;overflow:hidden;transition:border-color .2s;
+  }
+  .kpi-card:hover { border-color:var(--border2); }
+  .kpi-card::before {
+    content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:var(--radius) var(--radius) 0 0;
+  }
+  .kpi-card.green::before { background:linear-gradient(90deg,var(--green),transparent); }
+  .kpi-card.amber::before { background:linear-gradient(90deg,var(--amber),transparent); }
+  .kpi-card.red::before   { background:linear-gradient(90deg,var(--red),transparent); }
+  .kpi-card.blue::before  { background:linear-gradient(90deg,var(--blue),transparent); }
+  .kpi-label { font-size:12px;color:var(--text3);font-weight:500;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em; }
+  .kpi-value { font-size:32px;font-weight:300;letter-spacing:-1px;line-height:1; }
+  .kpi-value.green { color:var(--green); }
+  .kpi-value.amber { color:var(--amber); }
+  .kpi-value.red   { color:var(--red); }
+  .kpi-value.blue  { color:var(--blue); }
+  .kpi-trend { font-size:12px;margin-top:8px;display:flex;align-items:center;gap:4px; }
+  .up { color:var(--green); }
+  .down { color:var(--red); }
+  .neutral { color:var(--text3); }
+  .kpi-sparkline { position:absolute;bottom:0;right:0;opacity:0.15; }
+
+  /* ── MAIN GRID ── */
+  .main-grid { display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px; }
+  .full-width { grid-column:1/-1; }
+
+  /* ── CARD BASE ── */
+  .card {
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    padding:22px;overflow:hidden;transition:border-color .2s;
+  }
+  .card:hover { border-color:var(--border2); }
+  .card-title { font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text2);margin-bottom:18px;display:flex;align-items:center;justify-content:space-between; }
+  .card-title-text { display:flex;align-items:center;gap:8px; }
+  .card-dot { width:6px;height:6px;border-radius:50%; }
+  .dot-green { background:var(--green); }
+  .dot-amber { background:var(--amber); }
+  .dot-blue  { background:var(--blue); }
+  .dot-purple{ background:var(--purple); }
+
+  /* ── PROJECT TABLE ── */
+  .proj-table { width:100%;border-collapse:collapse; }
+  .proj-table th { font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;font-weight:500;padding:0 0 12px;text-align:left; }
+  .proj-table td { padding:12px 0;border-top:1px solid var(--border);vertical-align:middle; }
+  .proj-name { font-weight:500;font-size:13px;display:flex;align-items:center;gap:8px; }
+  .rag { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+  .rag-g { background:var(--green);box-shadow:0 0 6px var(--green); }
+  .rag-a { background:var(--amber);box-shadow:0 0 6px var(--amber); }
+  .rag-r { background:var(--red);box-shadow:0 0 6px var(--red); }
+  .status-pill {
+    font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap;
+  }
+  .sp-g { background:var(--green-dim);color:var(--green); }
+  .sp-a { background:var(--amber-dim);color:var(--amber); }
+  .sp-r { background:var(--red-dim);color:var(--red); }
+  .prog-bar { width:100px;height:5px;background:var(--bg4);border-radius:4px;overflow:hidden; }
+  .prog-fill { height:100%;border-radius:4px;transition:width .8s ease; }
+  .pf-g { background:var(--green); }
+  .pf-a { background:var(--amber); }
+  .pf-r { background:var(--red); }
+  .prog-wrap { display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2); }
+  .team-tag {
+    font-size:11px;padding:2px 8px;border-radius:6px;font-weight:500;
+    background:var(--bg4);color:var(--text3);
+  }
+
+  /* ── VELOCITY CHART ── */
+  .chart-wrap { position:relative;height:140px; }
+  .chart-bars { display:flex;align-items:flex-end;gap:8px;height:100%;padding-top:8px; }
+  .bar-group { display:flex;flex-direction:column;align-items:center;gap:4px;flex:1; }
+  .bar { border-radius:4px 4px 0 0;transition:height .8s ease;cursor:pointer;position:relative; }
+  .bar:hover::after {
+    content:attr(data-val);position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);
+    background:var(--bg4);color:var(--text);font-size:11px;padding:3px 7px;border-radius:5px;white-space:nowrap;
+    border:1px solid var(--border2);font-family:'JetBrains Mono',monospace;
+  }
+  .bar-label { font-size:10px;color:var(--text3);white-space:nowrap; }
+  .bar-planned { background:var(--bg4);width:18px; }
+  .bar-actual  { background:linear-gradient(180deg,var(--accent2),var(--accent));width:18px; }
+
+  /* ── FLOW METRICS ── */
+  .flow-grid { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+  .flow-item { background:var(--bg3);border-radius:var(--radius-sm);padding:14px; }
+  .flow-num { font-size:24px;font-weight:300;letter-spacing:-0.5px;margin-bottom:2px; }
+  .flow-sub { font-size:11px;color:var(--text3); }
+
+  /* ── TEAM LOAD ── */
+  .team-rows { display:flex;flex-direction:column;gap:12px; }
+  .team-row-item { display:flex;align-items:center;gap:10px; }
+  .team-name { font-size:12px;font-weight:500;width:90px;flex-shrink:0;color:var(--text2); }
+  .load-bar { flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden; }
+  .load-fill { height:100%;border-radius:4px;transition:width .8s ease; }
+  .load-pct { font-size:11px;color:var(--text3);width:32px;text-align:right;flex-shrink:0; }
+  .overload { color:var(--red);font-size:10px;font-weight:600; }
+
+  /* ── ALERTS SECTION ── */
+  .alerts-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px; }
+  .alert-card {
+    border-radius:var(--radius);padding:18px;border:1px solid;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .alert-card.err  { background:var(--red-dim);border-color:rgba(255,92,106,0.2); }
+  .alert-card.warn { background:var(--amber-dim);border-color:rgba(255,181,71,0.2); }
+  .alert-card.ok   { background:var(--green-dim);border-color:rgba(0,229,160,0.2); }
+  .alert-icon { font-size:18px; }
+  .alert-title { font-size:13px;font-weight:600; }
+  .alert-card.err  .alert-title { color:var(--red); }
+  .alert-card.warn .alert-title { color:var(--amber); }
+  .alert-card.ok   .alert-title { color:var(--green); }
+  .alert-body { font-size:12px;color:var(--text2);line-height:1.6; }
+
+  /* ── AI CHAT PANEL ── */
+  .ai-panel {
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    overflow:hidden;margin-top:16px;
+  }
+  .ai-header {
+    background:linear-gradient(135deg,var(--bg3) 0%,rgba(91,106,240,0.08) 100%);
+    border-bottom:1px solid var(--border);
+    padding:16px 22px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .ai-title-wrap { display:flex;align-items:center;gap:10px; }
+  .ai-icon {
+    width:32px;height:32px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--purple));
+    display:flex;align-items:center;justify-content:center;font-size:15px;
+  }
+  .ai-name { font-weight:600;font-size:14px; }
+  .ai-desc { font-size:11px;color:var(--text3);margin-top:1px; }
+  .ai-status { font-size:11px;color:var(--green);display:flex;align-items:center;gap:5px; }
+  .ai-messages { padding:20px 22px;max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:14px; }
+  .ai-messages::-webkit-scrollbar { width:4px; }
+  .ai-messages::-webkit-scrollbar-track { background:transparent; }
+  .ai-messages::-webkit-scrollbar-thumb { background:var(--bg4);border-radius:4px; }
+  .msg { display:flex;gap:10px;align-items:flex-start; }
+  .msg-avatar {
+    width:28px;height:28px;border-radius:8px;flex-shrink:0;font-size:11px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .msg-ai .msg-avatar { background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff; }
+  .msg-user .msg-avatar { background:var(--bg4);color:var(--text2); }
+  .msg-bubble {
+    padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.65;max-width:88%;
+  }
+  .msg-ai .msg-bubble { background:var(--bg3);color:var(--text);border:1px solid var(--border); }
+  .msg-user .msg-bubble { background:var(--accent);color:#fff;margin-left:auto; }
+  .msg-user { flex-direction:row-reverse; }
+  .msg-time { font-size:10px;color:var(--text3);margin-top:4px;text-align:right; }
+  .ai-input-wrap {
+    border-top:1px solid var(--border);padding:14px 22px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .ai-input {
+    flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+    padding:10px 14px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;
+    outline:none;transition:border-color .2s;
+  }
+  .ai-input:focus { border-color:var(--accent); }
+  .ai-input::placeholder { color:var(--text3); }
+  .ai-send {
+    background:var(--accent);color:#fff;border:none;border-radius:10px;
+    padding:10px 18px;font-size:13px;font-weight:500;cursor:pointer;
+    transition:background .2s,transform .1s;font-family:'DM Sans',sans-serif;
+  }
+  .ai-send:hover { background:var(--accent2); }
+  .ai-send:active { transform:scale(0.97); }
+  .quick-prompts { display:flex;gap:6px;flex-wrap:wrap;padding:0 22px 14px; }
+  .qp-btn {
+    background:var(--bg3);border:1px solid var(--border);border-radius:20px;
+    padding:5px 12px;font-size:11px;color:var(--text2);cursor:pointer;
+    transition:all .2s;font-family:'DM Sans',sans-serif;
+  }
+  .qp-btn:hover { border-color:var(--accent);color:var(--accent); }
+
+  /* ── TECH VIEW EXTRAS ── */
+  .tech-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px; }
+  .mono { font-family:'JetBrains Mono',monospace; }
+  .metric-row { display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border); }
+  .metric-row:last-child { border-bottom:none; }
+  .metric-key { font-size:12px;color:var(--text2); }
+  .metric-val { font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--text); }
+  .metric-val.ok { color:var(--green); }
+  .metric-val.warn { color:var(--amber); }
+  .metric-val.err  { color:var(--red); }
+
+  .cycle-chart { display:flex;flex-direction:column;gap:8px; }
+  .cycle-row { display:flex;align-items:center;gap:10px; }
+  .cycle-label { font-size:11px;color:var(--text3);width:56px;flex-shrink:0; }
+  .cycle-bar-wrap { flex:1;height:20px;background:var(--bg4);border-radius:4px;overflow:hidden;position:relative; }
+  .cycle-fill {
+    height:100%;border-radius:4px;display:flex;align-items:center;padding-left:8px;
+    font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:500;white-space:nowrap;
+  }
+  .cycle-target { position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,0.2); }
+
+  .log-list { display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto; }
+  .log-list::-webkit-scrollbar { width:3px; }
+  .log-list::-webkit-scrollbar-thumb { background:var(--bg4); }
+  .log-entry { display:flex;gap:8px;align-items:flex-start; }
+  .log-time { font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--text3);white-space:nowrap;padding-top:1px; }
+  .log-text { font-size:12px;color:var(--text2);line-height:1.5; }
+  .log-tag { font-size:10px;padding:1px 7px;border-radius:4px;font-weight:600;margin-right:4px; }
+  .lt-sync { background:var(--blue-dim);color:var(--blue); }
+  .lt-alert{ background:var(--red-dim);color:var(--red); }
+  .lt-ok   { background:var(--green-dim);color:var(--green); }
+  .lt-warn { background:var(--amber-dim);color:var(--amber); }
+
+  /* ── TYPING INDICATOR ── */
+  .typing { display:flex;gap:4px;align-items:center;padding:4px 0; }
+  .typing span {
+    width:6px;height:6px;border-radius:50%;background:var(--text3);
+    animation:bounce .9s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay:.15s; }
+  .typing span:nth-child(3) { animation-delay:.3s; }
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-5px)} }
+
+  /* ── LEGEND ── */
+  .legend { display:flex;gap:16px;align-items:center; }
+  .legend-item { display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3); }
+  .legend-dot { width:8px;height:8px;border-radius:2px; }
+
+  @media (max-width:900px) {
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .main-grid { grid-template-columns:1fr; }
+    .alerts-grid { grid-template-columns:1fr; }
+    .tech-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Pulse<span>.</span></div>
+  <div class="nav-pills">
+    <div class="nav-pill active" onclick="switchView('ceo',this)">Executive view</div>
+    <div class="nav-pill" onclick="switchView('tech',this)">Engineering view</div>
+  </div>
+  <div class="nav-right">
+    <div class="sync-dot"></div>
+    <span class="sync-label">Live · Jira synced 4 min ago</span>
+    <div class="nav-badge">2 critical</div>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- ══════════════════ CEO / EXECUTIVE VIEW ══════════════════ -->
+  <div class="view-panel active" id="view-ceo">
+
+    <div class="section-header">
+      <div>
+        <div class="section-title">Portfolio health</div>
+        <div class="section-sub">4 active projects · 3 teams · Q2 2026</div>
+      </div>
+      <div class="section-date">Week 21 of 26 · Updated 09:14 AM</div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card green">
+        <div class="kpi-label">Work completed this sprint</div>
+        <div class="kpi-value green">68%</div>
+        <div class="kpi-trend up">▲ +12% vs last sprint</div>
+        <svg class="kpi-sparkline" width="80" height="40" viewBox="0 0 80 40">
+          <polyline points="0,35 15,28 30,30 45,18 60,22 75,10" fill="none" stroke="#00e5a0" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-label">Time to ship a feature</div>
+        <div class="kpi-value blue">4.2<span style="font-size:16px"> d</span></div>
+        <div class="kpi-trend up">▼ 0.8 days faster than Q1</div>
+        <svg class="kpi-sparkline" width="80" height="40" viewBox="0 0 80 40">
+          <polyline points="0,10 15,15 30,18 45,22 60,20 75,28" fill="none" stroke="#4d9fff" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-label">Features waiting too long</div>
+        <div class="kpi-value red">14</div>
+        <div class="kpi-trend down">▲ +3 since last week</div>
+        <svg class="kpi-sparkline" width="80" height="40" viewBox="0 0 80 40">
+          <polyline points="0,30 15,26 30,22 45,20 60,18 75,10" fill="none" stroke="#ff5c6a" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-label">Quality issues open</div>
+        <div class="kpi-value amber">7</div>
+        <div class="kpi-trend neutral">— 2 marked high priority</div>
+        <svg class="kpi-sparkline" width="80" height="40" viewBox="0 0 80 40">
+          <polyline points="0,20 15,18 30,24 45,14 60,18 75,16" fill="none" stroke="#ffb547" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Projects + Velocity -->
+    <div class="main-grid">
+      <!-- Projects -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-text"><span class="card-dot dot-blue"></span>Project tracker</span>
+        </div>
+        <table class="proj-table">
+          <thead><tr>
+            <th>Project</th><th>Status</th><th>Progress</th><th>Scope added</th><th>Team</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-g"></span>Mobile app v2</span></td>
+              <td><span class="status-pill sp-g">On track</span></td>
+              <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill pf-g" style="width:75%"></div></div>75%</div></td>
+              <td><span class="neutral">Low</span></td>
+              <td><span class="team-tag">Alpha</span></td>
+            </tr>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-a"></span>Data platform</span></td>
+              <td><span class="status-pill sp-a">At risk</span></td>
+              <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill pf-a" style="width:48%"></div></div>48%</div></td>
+              <td><span class="down">+40%</span></td>
+              <td><span class="team-tag">Beta</span></td>
+            </tr>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-r"></span>API migration</span></td>
+              <td><span class="status-pill sp-r">Off track</span></td>
+              <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill pf-r" style="width:22%"></div></div>22%</div></td>
+              <td><span class="down">Critical</span></td>
+              <td><span class="team-tag">Gamma</span></td>
+            </tr>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-g"></span>Customer portal</span></td>
+              <td><span class="status-pill sp-g">On track</span></td>
+              <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill pf-g" style="width:61%"></div></div>61%</div></td>
+              <td><span class="neutral">Low</span></td>
+              <td><span class="team-tag">Alpha</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Team Load -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-text"><span class="card-dot dot-purple"></span>Team capacity</span>
+        </div>
+        <div class="team-rows">
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+              <span class="team-name">Team Alpha</span>
+              <span style="font-size:11px;color:var(--green)">88% utilized</span>
+            </div>
+            <div class="load-bar"><div class="load-fill" style="width:88%;background:linear-gradient(90deg,var(--green),#00c984)"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+              <span class="team-name">Team Beta</span>
+              <span style="font-size:11px;color:var(--amber)">104% utilized</span>
+            </div>
+            <div class="load-bar"><div class="load-fill" style="width:100%;background:linear-gradient(90deg,var(--amber),#e8963a)"></div></div>
+            <div class="overload" style="margin-top:3px">⚠ Overloaded — 4 engineers at capacity</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+              <span class="team-name">Team Gamma</span>
+              <span style="font-size:11px;color:var(--red)">62% utilized</span>
+            </div>
+            <div class="load-bar"><div class="load-fill" style="width:62%;background:linear-gradient(90deg,var(--red),#e8394a)"></div></div>
+            <div class="overload" style="margin-top:3px;color:var(--red)">⚠ 3 engineers reassigned</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+              <span class="team-name">QA Guild</span>
+              <span style="font-size:11px;color:var(--blue)">71% utilized</span>
+            </div>
+            <div class="load-bar"><div class="load-fill" style="width:71%;background:linear-gradient(90deg,var(--blue),#3a8fe8)"></div></div>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin-top:18px;padding-top:14px;">
+          <div class="card-title" style="margin-bottom:12px;"><span class="card-title-text"><span class="card-dot dot-green"></span>Team output trend</span>
+          <div class="legend"><div class="legend-item"><div class="legend-dot" style="background:var(--bg4)"></div>Planned</div><div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Actual</div></div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-bars" id="velocity-bars"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="alerts-grid">
+      <div class="alert-card err">
+        <div class="alert-icon">🔴</div>
+        <div class="alert-title">API migration 6 weeks behind</div>
+        <div class="alert-body">Only 22% complete with delivery in 4 weeks. Team Gamma lost 3 engineers to other projects last sprint. Immediate resource reallocation needed.</div>
+      </div>
+      <div class="alert-card warn">
+        <div class="alert-icon">🟡</div>
+        <div class="alert-title">Data platform scope grew 40%</div>
+        <div class="alert-body">New features keep being added mid-sprint. Team Beta is at 104% capacity. Consider a scope freeze until the backlog clears.</div>
+      </div>
+      <div class="alert-card ok">
+        <div class="alert-icon">🟢</div>
+        <div class="alert-title">Mobile app v2 on pace</div>
+        <div class="alert-body">Team Alpha's velocity is up 12%. No blockers reported. On track for June 15 launch. Customer portal is also progressing well.</div>
+      </div>
+    </div>
+
+    <!-- AI Panel - CEO -->
+    <div class="ai-panel">
+      <div class="ai-header">
+        <div class="ai-title-wrap">
+          <div class="ai-icon">✦</div>
+          <div>
+            <div class="ai-name">Pulse AI — Executive analyst</div>
+            <div class="ai-desc">Powered by Claude · Connected to Jira + Power BI via MCP</div>
+          </div>
+        </div>
+        <div class="ai-status"><div class="sync-dot"></div> Ready</div>
+      </div>
+      <div class="ai-messages" id="ceo-messages">
+        <div class="msg msg-ai">
+          <div class="msg-avatar">✦</div>
+          <div>
+            <div class="msg-bubble">Good morning. Here's your portfolio snapshot for Week 21.<br><br>
+            <strong style="color:var(--red)">Critical:</strong> The API migration is the biggest risk on your board. At 22% completion with only 4 weeks to go, this project cannot hit its deadline without immediate intervention — likely a reallocation of 2–3 engineers from lower-priority work.<br><br>
+            <strong style="color:var(--amber)">Watch:</strong> Team Beta is overloaded at 104% capacity. The 40% scope increase on the Data Platform is the root cause. A scope freeze conversation with the product team is recommended this week.<br><br>
+            <strong style="color:var(--green)">Good news:</strong> Mobile App v2 is your star. Velocity is up 12% and the team has no blockers. You can expect a clean June 15 launch.
+            </div>
+            <div class="msg-time">09:14 AM · Auto-generated from Jira data</div>
+          </div>
+        </div>
+      </div>
+      <div class="quick-prompts">
+        <button class="qp-btn" onclick="ceoAsk('What should I prioritize in today\'s leadership meeting?')">Today's priorities ↗</button>
+        <button class="qp-btn" onclick="ceoAsk('Which project is most likely to miss its deadline?')">Delivery risk ↗</button>
+        <button class="qp-btn" onclick="ceoAsk('Should we hire more engineers or reallocate existing ones?')">Resource advice ↗</button>
+        <button class="qp-btn" onclick="ceoAsk('What is the business impact of the API migration delay?')">Business impact ↗</button>
+      </div>
+      <div class="ai-input-wrap">
+        <input class="ai-input" id="ceo-input" placeholder="Ask anything about your portfolio…" onkeydown="if(event.key==='Enter')ceoSend()">
+        <button class="ai-send" onclick="ceoSend()">Ask AI</button>
+      </div>
+    </div>
+
+  </div><!-- /view-ceo -->
+
+  <!-- ══════════════════ TECH / ENGINEERING VIEW ══════════════════ -->
+  <div class="view-panel" id="view-tech">
+
+    <div class="section-header">
+      <div>
+        <div class="section-title">Engineering intelligence</div>
+        <div class="section-sub">Sprint 42 · Jira + Power BI · 4 projects · 17 engineers</div>
+      </div>
+      <div class="section-date mono" style="font-size:11px;color:var(--text3)">SYNC · 09:10:32 · 247 issues loaded</div>
+    </div>
+
+    <!-- Tech KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card green">
+        <div class="kpi-label">Sprint velocity</div>
+        <div class="kpi-value green">84<span style="font-size:14px"> pts</span></div>
+        <div class="kpi-trend up">▲ +11 pts vs Sprint 41</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-label">Avg cycle time</div>
+        <div class="kpi-value blue">4.2<span style="font-size:14px"> d</span></div>
+        <div class="kpi-trend up">▼ Below 5d SLA target</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-label">Issues in progress</div>
+        <div class="kpi-value amber">38</div>
+        <div class="kpi-trend neutral">— 6 blocked · 2 critical</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-label">Bugs in backlog</div>
+        <div class="kpi-value red">23</div>
+        <div class="kpi-trend down">▲ +7 from API migration</div>
+      </div>
+    </div>
+
+    <!-- Tech grid row 1 -->
+    <div class="tech-grid">
+      <!-- Sprint metrics -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-text"><span class="card-dot dot-blue"></span>Sprint 42 metrics</span></div>
+        <div class="metric-row"><span class="metric-key">Committed points</span><span class="metric-val mono">96 pts</span></div>
+        <div class="metric-row"><span class="metric-key">Completed</span><span class="metric-val mono ok">65 pts (68%)</span></div>
+        <div class="metric-row"><span class="metric-key">Rolled over</span><span class="metric-val mono warn">31 pts</span></div>
+        <div class="metric-row"><span class="metric-key">Scope added</span><span class="metric-val mono warn">+18 pts</span></div>
+        <div class="metric-row"><span class="metric-key">Blocked issues</span><span class="metric-val mono err">6</span></div>
+        <div class="metric-row"><span class="metric-key">Avg age of blocked</span><span class="metric-val mono err">8.4 days</span></div>
+        <div class="metric-row"><span class="metric-key">Bug escape rate</span><span class="metric-val mono warn">12%</span></div>
+        <div class="metric-row"><span class="metric-key">PR review wait</span><span class="metric-val mono ok">3.1 hrs</span></div>
+      </div>
+
+      <!-- Cycle time breakdown -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-text"><span class="card-dot dot-purple"></span>Cycle time by type</span></div>
+        <div class="cycle-chart">
+          <div class="cycle-row">
+            <span class="cycle-label">Feature</span>
+            <div class="cycle-bar-wrap">
+              <div class="cycle-fill" style="width:70%;background:linear-gradient(90deg,var(--accent),var(--purple));color:#fff">5.8d</div>
+              <div class="cycle-target" style="left:60%"></div>
+            </div>
+          </div>
+          <div class="cycle-row">
+            <span class="cycle-label">Bug fix</span>
+            <div class="cycle-bar-wrap">
+              <div class="cycle-fill" style="width:35%;background:linear-gradient(90deg,var(--green),#00c984);color:#003d2a">2.9d</div>
+              <div class="cycle-target" style="left:60%"></div>
+            </div>
+          </div>
+          <div class="cycle-row">
+            <span class="cycle-label">Chore</span>
+            <div class="cycle-bar-wrap">
+              <div class="cycle-fill" style="width:25%;background:linear-gradient(90deg,var(--teal),#14b8d4);color:#00282e">2.1d</div>
+              <div class="cycle-target" style="left:60%"></div>
+            </div>
+          </div>
+          <div class="cycle-row">
+            <span class="cycle-label">Epic</span>
+            <div class="cycle-bar-wrap">
+              <div class="cycle-fill" style="width:100%;background:linear-gradient(90deg,var(--red),#e8394a);color:#fff">18.4d</div>
+              <div class="cycle-target" style="left:60%"></div>
+            </div>
+          </div>
+          <div class="cycle-row">
+            <span class="cycle-label">Spike</span>
+            <div class="cycle-bar-wrap">
+              <div class="cycle-fill" style="width:55%;background:linear-gradient(90deg,var(--amber),#e8963a);color:#2a1800">4.5d</div>
+              <div class="cycle-target" style="left:60%"></div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:12px;font-size:10px;color:var(--text3);display:flex;gap:12px;">
+          <span>│ = 5d SLA target</span>
+          <span>Epics are 3.7× over SLA</span>
+        </div>
+      </div>
+
+      <!-- Pipeline log -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-text"><span class="card-dot dot-green"></span>Sync activity log</span></div>
+        <div class="log-list">
+          <div class="log-entry"><span class="log-time">09:10</span><span class="log-text"><span class="log-tag lt-sync">SYNC</span>Jira pull complete · 247 issues ingested</span></div>
+          <div class="log-entry"><span class="log-time">09:10</span><span class="log-text"><span class="log-tag lt-ok">OK</span>Power BI dataset refreshed</span></div>
+          <div class="log-entry"><span class="log-time">09:08</span><span class="log-text"><span class="log-tag lt-alert">ALERT</span>API migration velocity dropped 38% — flagged</span></div>
+          <div class="log-entry"><span class="log-time">08:55</span><span class="log-text"><span class="log-tag lt-warn">WARN</span>Team Beta capacity exceeded 100%</span></div>
+          <div class="log-entry"><span class="log-time">08:40</span><span class="log-text"><span class="log-tag lt-sync">SYNC</span>Changelog snapshot saved · 18 transitions</span></div>
+          <div class="log-entry"><span class="log-time">08:30</span><span class="log-text"><span class="log-tag lt-ok">OK</span>Star schema gold layer rebuilt (dbt run)</span></div>
+          <div class="log-entry"><span class="log-time">08:00</span><span class="log-text"><span class="log-tag lt-sync">SYNC</span>Incremental load · 34 new issues</span></div>
+          <div class="log-entry"><span class="log-time">07:45</span><span class="log-text"><span class="log-tag lt-alert">ALERT</span>14 backlog items aged >10 days — escalated</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Backlog + Projects tech detail -->
+    <div class="main-grid">
+      <div class="card">
+        <div class="card-title"><span class="card-title-text"><span class="card-dot dot-blue"></span>Project deep dive</span></div>
+        <table class="proj-table">
+          <thead><tr>
+            <th>Project</th><th>Done/Total</th><th>Bugs</th><th>Blocked</th><th>Velocity Δ</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-g"></span>Mobile app v2</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--green)">54 / 72</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--text2)">3</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--text2)">0</span></td>
+              <td><span class="mono up">+12%</span></td>
+            </tr>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-a"></span>Data platform</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--amber)">41 / 86</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--amber)">8</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--amber)">4</span></td>
+              <td><span class="mono neutral">-2%</span></td>
+            </tr>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-r"></span>API migration</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--red)">18 / 82</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--red)">11</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--red)">2</span></td>
+              <td><span class="mono down">-38%</span></td>
+            </tr>
+            <tr>
+              <td><span class="proj-name"><span class="rag rag-g"></span>Customer portal</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--green)">43 / 70</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--text2)">1</span></td>
+              <td><span class="mono" style="font-size:12px;color:var(--text2)">0</span></td>
+              <td><span class="mono up">+5%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Flow metrics -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-text"><span class="card-dot dot-green"></span>Flow &amp; throughput</span></div>
+        <div class="flow-grid">
+          <div class="flow-item">
+            <div class="flow-num mono" style="color:var(--blue)">2.8d</div>
+            <div class="flow-sub">Lead time (p50)</div>
+          </div>
+          <div class="flow-item">
+            <div class="flow-num mono" style="color:var(--purple)">9.4d</div>
+            <div class="flow-sub">Lead time (p95)</div>
+          </div>
+          <div class="flow-item">
+            <div class="flow-num mono" style="color:var(--green)">4.2d</div>
+            <div class="flow-sub">Cycle time avg</div>
+          </div>
+          <div class="flow-item">
+            <div class="flow-num mono" style="color:var(--teal)">22</div>
+            <div class="flow-sub">Throughput / week</div>
+          </div>
+          <div class="flow-item">
+            <div class="flow-num mono" style="color:var(--amber)">0.71</div>
+            <div class="flow-sub">Flow efficiency</div>
+          </div>
+          <div class="flow-item">
+            <div class="flow-num mono" style="color:var(--red)">38</div>
+            <div class="flow-sub">WIP count (↑ limit)</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;padding:10px 12px;background:var(--amber-dim);border:1px solid rgba(255,181,71,0.18);border-radius:var(--radius-sm);">
+          <div style="font-size:11px;font-weight:600;color:var(--amber);margin-bottom:3px;">⚠ WIP limit exceeded</div>
+          <div style="font-size:11px;color:var(--text2)">38 items in progress across 4 projects. Recommended max is 28 (1.6× engineers). Context switching is likely impacting delivery speed.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Panel - Tech -->
+    <div class="ai-panel">
+      <div class="ai-header">
+        <div class="ai-title-wrap">
+          <div class="ai-icon">⚙</div>
+          <div>
+            <div class="ai-name">Pulse AI — Engineering analyst</div>
+            <div class="ai-desc">Powered by Claude · Jira REST API + Power BI DAX + MCP connector</div>
+          </div>
+        </div>
+        <div class="ai-status"><div class="sync-dot"></div> Connected · 247 issues in context</div>
+      </div>
+      <div class="ai-messages" id="tech-messages">
+        <div class="msg msg-ai">
+          <div class="msg-avatar">⚙</div>
+          <div>
+            <div class="msg-bubble">Sprint 42 analysis complete. Here's what the data is telling me:<br><br>
+            <strong style="color:var(--red)">Root cause — API migration:</strong> Velocity dropped 38% this sprint. Cross-referencing Jira changelog data, I can see that 3 engineers were reassigned on Day 3 of the sprint (issue transitions show 11 items moved back to "To Do" simultaneously). This is a resourcing event, not a technical blocker.<br><br>
+            <strong style="color:var(--amber)">WIP is your hidden problem:</strong> 38 items in progress for 17 engineers = 2.2 items/person. Research suggests teams with WIP above 1.5× engineer count see a 23–35% increase in cycle time. Your p95 lead time of 9.4 days confirms this.<br><br>
+            <strong style="color:var(--blue)">Recommendation:</strong> Pull the 2 blocked API migration issues and have Team Gamma focus exclusively on unblocking them tomorrow. Reduce total WIP to ≤28 by moving 10 lowest-priority items back to backlog.
+            </div>
+            <div class="msg-time">09:14 AM · Analysis based on Jira changelog + Sprint 41–42 comparative data</div>
+          </div>
+        </div>
+      </div>
+      <div class="quick-prompts">
+        <button class="qp-btn" onclick="techAsk('What are the top 3 blockers causing the most cycle time delay?')">Top blockers ↗</button>
+        <button class="qp-btn" onclick="techAsk('Which team has the best flow efficiency and what are they doing differently?')">Best practices ↗</button>
+        <button class="qp-btn" onclick="techAsk('Predict sprint 43 velocity based on current trends')">Velocity forecast ↗</button>
+        <button class="qp-btn" onclick="techAsk('Which issues should we deprioritize to reduce WIP?')">WIP reduction ↗</button>
+      </div>
+      <div class="ai-input-wrap">
+        <input class="ai-input" id="tech-input" placeholder="Query your Jira data in plain English…" onkeydown="if(event.key==='Enter')techSend()">
+        <button class="ai-send" onclick="techSend()">Analyze</button>
+      </div>
+    </div>
+
+  </div><!-- /view-tech -->
+
+</div><!-- /container -->
+
+<script>
+function switchView(view, el) {
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  el.classList.add('active');
+}
+
+// Velocity bars
+const sprintData = [
+  {label:'S38',planned:80,actual:74},
+  {label:'S39',planned:82,actual:68},
+  {label:'S40',planned:85,actual:79},
+  {label:'S41',planned:90,actual:73},
+  {label:'S42',planned:96,actual:65},
+];
+const maxVal = 100;
+const barsEl = document.getElementById('velocity-bars');
+sprintData.forEach(d => {
+  const g = document.createElement('div');
+  g.className = 'bar-group';
+  const plannedH = Math.round((d.planned/maxVal)*110);
+  const actualH  = Math.round((d.actual/maxVal)*110);
+  g.innerHTML = `
+    <div style="display:flex;align-items:flex-end;gap:3px;height:110px;">
+      <div class="bar bar-planned" style="height:${plannedH}px" data-val="${d.planned}pts planned"></div>
+      <div class="bar bar-actual"  style="height:${actualH}px"  data-val="${d.actual}pts actual"></div>
+    </div>
+    <span class="bar-label">${d.label}</span>`;
+  barsEl.appendChild(g);
+});
+
+// ── AI responses
+const ceoResponses = {
+  "What should I prioritize in today's leadership meeting?":
+    "Three agenda items need your attention today:\n\n1. API Migration rescue plan — bring the engineering leads and decide whether to delay the deadline or reallocate 2 engineers from the Customer Portal (which has slack).\n\n2. Data Platform scope freeze — ask the product owner to pause all new requests for 2 sprints while Team Beta catches up.\n\n3. Celebrate Team Alpha — Mobile App v2 is a success story. Public recognition reinforces the right behaviors.",
+
+  "Which project is most likely to miss its deadline?":
+    "API Migration has a near-zero probability of hitting its deadline without intervention. At its current pace (22% done, 4 weeks left), it would need to triple its velocity — which is unrealistic.\n\nData Platform is the second concern. At 48% completion with scope still growing, it will likely slip 2–3 weeks unless scope is frozen by Friday.",
+
+  "Should we hire more engineers or reallocate existing ones?":
+    "Short term: reallocation is faster and lower risk. Team Alpha has capacity (88% utilized) and could lend 1–2 engineers to Team Gamma for the API migration sprint without hurting the Mobile App timeline.\n\nLonger term: Team Beta's pattern of repeated overload suggests you may need 1–2 more backend engineers by Q3. But hiring takes 6–8 weeks — start the JD now if you agree.",
+
+  "What is the business impact of the API migration delay?":
+    "Based on the project metadata in Jira, the API migration is a dependency for 3 downstream products. A 6-week delay means:\n\n• 2 partner integrations cannot go live as planned\n• The Q3 customer-facing feature release may need to be replanned\n• Every week of further delay costs estimated developer time of ~$18K (based on team size)\n\nI recommend escalating this to a formal risk item in your board report."
+};
+
+const techResponses = {
+  "What are the top 3 blockers causing the most cycle time delay?":
+    "From Jira changelog analysis, the top 3 blockers by time-in-blocked-status are:\n\n1. AUTH-247 (API migration) — blocked 14 days waiting for third-party OAuth spec clarification. Owner: unassigned.\n\n2. PLAT-88 (Data platform) — blocked 9 days on infrastructure provisioning. Dependency on DevOps team.\n\n3. PLAT-92 (Data platform) — blocked 7 days, blocked by PLAT-88 (cascading dependency).\n\nResolving AUTH-247 alone would unblock 4 downstream issues and recover ~22 story points this sprint.",
+
+  "Which team has the best flow efficiency and what are they doing differently?":
+    "Team Alpha (Mobile App v2) leads on flow efficiency at ~0.89 vs portfolio average of 0.71.\n\nKey differentiators I can observe in the data:\n• Average WIP per engineer: 1.2 (vs 2.2 portfolio-wide)\n• PR review turnaround: 2.1 hrs (vs 3.1 hrs avg)\n• Zero items aged >7 days in 'In Review'\n• Sprint scope additions: near zero (0.8 pts avg vs 18 pts on Data Platform)\n\nThe pattern is disciplined WIP management and fast PR cycles. Recommend running a short retrospective with Team Gamma modeled on Alpha's workflow.",
+
+  "Predict sprint 43 velocity based on current trends":
+    "Based on Sprint 38–42 trend data and current blockers:\n\nExpected Sprint 43 velocity: 70–78 story points (confidence: medium)\n\nFactors:\n• If AUTH-247 blocker resolves (+12 pts)\n• If WIP is reduced to ≤28 items (+8 pts efficiency gain)\n• Team Beta is still at capacity risk (-6 pts buffer)\n\nWithout intervention, trajectory points to 68 pts. With the WIP reduction and blocker resolution, 80+ is achievable. I'd recommend committing to 74 pts as a realistic target.",
+
+  "Which issues should we deprioritize to reduce WIP?":
+    "To bring WIP from 38 to ≤28, I recommend moving these 10 items to backlog:\n\n• 4 'Nice to have' features on Data Platform (PLAT-101 to 104) — no external dependencies\n• 3 chores on API migration that are not on the critical path (API-89, 91, 94)\n• 2 spikes on Customer Portal that can be deferred to Sprint 44\n• 1 bug on Mobile App v2 that's cosmetic (severity: low, no customer reports)\n\nThis frees up ~26 story points of cognitive load across Team Beta and Gamma without impacting any Q2 commitments."
+};
+
+function appendMsg(containerId, role, text) {
+  const c = document.getElementById(containerId);
+  const div = document.createElement('div');
+  div.className = 'msg msg-' + role;
+  const avatar = role === 'ai' ? (containerId.includes('ceo') ? '✦' : '⚙') : 'You';
+  div.innerHTML = `<div class="msg-avatar">${avatar}</div><div><div class="msg-bubble">${text.replace(/\n/g,'<br>')}</div></div>`;
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+function showTyping(containerId) {
+  const c = document.getElementById(containerId);
+  const div = document.createElement('div');
+  div.className = 'msg msg-ai';
+  div.id = 'typing-' + containerId;
+  const avatar = containerId.includes('ceo') ? '✦' : '⚙';
+  div.innerHTML = `<div class="msg-avatar">${avatar}</div><div class="msg-bubble"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+function removeTyping(containerId) {
+  const el = document.getElementById('typing-' + containerId);
+  if(el) el.remove();
+}
+
+async function ask(containerId, inputId, responses, question) {
+  const q = question || document.getElementById(inputId).value.trim();
+  if(!q) return;
+  document.getElementById(inputId).value = '';
+  appendMsg(containerId, 'user', q);
+  showTyping(containerId);
+
+  const knownAnswer = responses[q];
+  const delay = 1200 + Math.random() * 800;
+  await new Promise(r => setTimeout(r, delay));
+  removeTyping(containerId);
+
+  if (knownAnswer) {
+    appendMsg(containerId, 'ai', knownAnswer);
+  } else {
+    try {
+      const isExec = containerId.includes('ceo');
+      const systemPrompt = isExec
+        ? "You are Pulse AI, an executive analytics assistant for a non-technical CEO. You interpret Jira + Power BI data about 4 software projects. Answer in plain business language — no jargon. Be concise, decisive, and action-oriented. Max 3 paragraphs."
+        : "You are Pulse AI, an engineering analytics assistant for a CTO and engineering team. You interpret Jira sprint data, cycle times, WIP, and velocity trends. Be technical, data-driven, and specific. Reference issue counts, days, and percentages. Max 3 paragraphs.";
+
+      const contextData = `Current portfolio context: 4 projects (Mobile App v2 — 75% complete, on track; Data Platform — 48%, at risk, scope +40%; API Migration — 22%, off track, -38% velocity; Customer Portal — 61%, on track). 17 engineers across 3 teams. Sprint 42. WIP: 38 items. Avg cycle time: 4.2 days. 14 backlog items aging >10 days. 7 open bugs. Team Beta at 104% capacity. Team Gamma lost 3 engineers mid-sprint.`;
+
+      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-20250514",
+          max_tokens:1000,
+          system: systemPrompt + "\n\n" + contextData,
+          messages:[{role:"user",content:q}]
+        })
+      });
+      const data = await resp.json();
+      const reply = data.content && data.content[0] && data.content[0].text
+        ? data.content[0].text
+        : "I'm having trouble reaching the AI service right now. Please try again in a moment.";
+      appendMsg(containerId, 'ai', reply);
+    } catch(e) {
+      appendMsg(containerId, 'ai', "I'm currently offline. In a live deployment, I would query Jira via MCP and generate a real-time analysis for you. Try one of the quick-prompt buttons above for a demo response.");
+    }
+  }
+}
+
+function ceoAsk(q) { ask('ceo-messages','ceo-input',ceoResponses,q); }
+function ceoSend() { ask('ceo-messages','ceo-input',ceoResponses,null); }
+function techAsk(q) { ask('tech-messages','tech-input',techResponses,q); }
+function techSend() { ask('tech-messages','tech-input',techResponses,null); }
+</script>
+</body>
+</html>
